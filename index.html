@@ -211,6 +211,9 @@ html:has(dialog[open]){overflow:hidden}
 .dish p{font-size:14px;color:var(--soft)}
 .dish .meta{margin-top:auto;padding-top:6px;font-size:13px;color:var(--soft);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .dish .meta a{margin-left:auto;font-weight:800;color:var(--c-teamchef);text-decoration:none}
+.dish-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.dish .emo{font-size:26px;line-height:1.15;letter-spacing:.04em}
+.day .emo{display:block;font-size:17px;line-height:1.2;letter-spacing:.04em;margin-bottom:1px}
 .badge{align-self:flex-start;font-size:12px;font-weight:800;padding:2px 10px;border-radius:999px}
 .badge.neu{background:var(--s-teamchef);color:var(--c-teamchef)}
 .badge.fav{background:var(--s-kunibert);color:var(--c-kunibert)}
@@ -326,6 +329,154 @@ footer{padding-block:28px 48px;text-align:center;color:var(--soft);font-size:14p
 <script>
 (function(){
   // Inhalte kommen aus data/team.json und data/gerichte.json, hier steht nur Darstellung.
+  // Emojis pro Gericht: dieselben Regeln wie in der Einkaufs-App (einkaufen/server/dishEmoji.js), ohne KI.
+  var dishEmojis=(function(){
+// Emojis für Gerichte – ohne KI, nur nach Regeln aus Name, Beschreibung und (falls verfügbar) Zutaten.
+// Reihenfolge: zuerst, was im Namen zuerst steht („Heringsstipp mit Kartoffeln“ → 🐟), dann Eiweiß und Gemüse,
+// am Ende Beilage bzw. Form des Gerichts (🥔 🍝 🍚 🥖 🍲 …). Würzzutaten nur als Lückenfüller.
+function normalize(s){
+  return String(s||'').toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
+}
+
+// [Emoji, Wortanfänge, Wortteile (überall im Wort)]
+const BASE = [ // Reihenfolge = Vorrang (Suppe vor Kartoffel, Salat vor Nudeln …)
+  ['🍕', [], ['pizza']],
+  ['🍔', [], ['burger']],
+  ['🌭', ['hotdog'], []],
+  ['🥙', ['doener', 'dueruem', 'souvlaki'], []],
+  ['🌮', [], ['taco', 'quesadilla']],
+  ['🌯', [], ['wrap', 'fruehlingsrolle', 'sommerrolle', 'zarollo']],
+  ['🍛', [], ['curry', 'butter chicken', 'feijoada']],
+  ['🍲', [], ['suppe', 'eintopf', 'gulasch', 'chili', 'topf', 'labskaus', 'gazpacho', 'hu pa dong']],
+  ['🥗', [], ['salat', 'salad'], ['krautsalat', 'eisbergsalat']],
+  ['🍝', ['mie'], ['pasta', 'nudel', 'spaghetti', 'penne', 'gnocchi', 'kritharaki', 'tortellini', 'spaetzle', 'lasagne', 'carbonara', 'bolognese', 'aglio', 'puttanesca', 'ragu']],
+  ['🍚', ['reis', 'nasi'], ['risotto', 'bowl']],
+  ['🥧', [], ['kuchen', 'quiche']],
+  ['🥟', [], ['pelmeni', 'knoedel', 'maultasche']],
+  ['🥔', [], ['kartoffel', 'stampf', 'pueree']],
+  ['🥖', ['brot', 'abendbrot'], ['baguette', 'croque', 'broetchen', 'flabatta', 'cheesesteak', 'fladenbrot']],
+  ['🍳', [], ['pfanne']],
+];
+const PROTEIN = [
+  ['🦐', [], ['garnele', 'shrimp', 'scampi']],
+  ['🐟', [], ['fisch', 'lachs', 'hering', 'sardell', 'forelle', 'kabeljau', 'seelachs']],
+  ['🍗', ['ente', 'pute'], ['haehnchen', 'huhn', 'huehner', 'chicken', 'gefluegel', 'entenbrust', 'putenbrust']],
+  ['🥓', [], ['speck', 'bacon', 'schinken', 'serrano', 'kasseler', 'pancetta']],
+  ['🌭', [], ['wurst', 'wuerstchen', 'salsiccia', 'mettend', 'nuernberger', 'leberkaese', 'chorizo']],
+  ['🥩', ['hack', 'rind', 'steak', 'schwein', 'nacken', 'filet', 'roulade', 'klops', 'frikadelle', 'braten', 'carnitas', 'corned'], ['hackfleisch', 'gulasch', 'rouladen', 'frikadellen', 'klopse', 'filet', 'cheesesteak', 'schwenker'], ['haehnchen', 'huehner', 'lachs', 'fisch', 'puten', 'enten']],
+  ['🥚', ['ei', 'eier', 'eiern'], ['spiegelei', 'ruehrei']],
+  ['🧀', [], ['kaese', 'feta', 'parmesan', 'mozzarella', 'cheddar', 'gorgonzola', 'burrata', 'brie', 'gouda', 'halloumi', 'bergkaese'], ['leberkaese']],
+];
+const VEG = [
+  ['🍅', [], ['tomate', 'tomaten']],
+  ['🥒', [], ['zucchini', 'gurke']],
+  ['🍆', [], ['aubergine']],
+  ['🫑', [], ['paprika']],
+  ['🍄\u200d🟫', [], ['pilz', 'champignon', 'shiitake']], // brauner Pilz statt Fliegenpilz
+  ['🥦', [], ['brokkoli', 'blumenkohl']],
+  ['🥬', [], ['kohl', 'wirsing', 'spinat', 'mangold', 'sauerkraut', 'lauch', 'fenchel', 'rucola', 'feldsalat'], ['kohlenhydrat', 'schnittlauch', 'knoblauch']],
+  ['🥕', [], ['moehre', 'karotte']],
+  ['🌽', ['mais'], []],
+  ['🫘', [], ['bohne', 'kichererbse', 'linse', 'edamame']],
+  ['🫛', ['erbse'], []],
+  ['🥑', [], ['avocado']],
+  ['🫒', [], ['olive'], ['olivenoel']],
+  ['🎃', [], ['kuerbis']],
+  ['🍎', ['apfel', 'aepfel'], []],
+  ['🍐', ['birne'], []],
+  ['🍊', ['orange'], []],
+  ['🍋', [], ['zitrone', 'limette']],
+  ['🥭', [], ['mango']],
+  ['🍉', [], ['melone']],
+  ['🌶️', [], ['chili', 'jalapen', 'peperoni']],
+  ['🥥', [], ['kokos']],
+  ['🥜', [], ['erdnuss', 'erdnuesse']],
+  ['🌰', [], ['walnuss', 'walnuesse']],
+];
+const MINOR = [
+  ['🧅', [], ['zwiebel']],
+  ['🧄', [], ['knoblauch', 'knobi']],
+  ['🌿', [], ['kraeuter', 'basilikum', 'minze', 'salbei', 'rosmarin', 'thymian', 'koriander', 'petersilie', 'schnittlauch', 'dill', 'oregano']],
+  ['🫚', [], ['ingwer']],
+];
+const BASIS = { pasta: '🍝', reis: '🍚', kartoffel: '🥔', brot: '🥖' };
+const EIWEISS = { fisch: '🐟', gefluegel: '🍗', fleisch: '🥩' };
+
+/** Wörter eines Texts, normalisiert (ä→ae …), Bindestriche trennen. */
+const words = (t) => normalize(t).split(/[^a-z0-9]+/).filter(Boolean);
+
+/** Früheste Fundstelle einer Regel: Wortnummer * 1000 + Stelle im Wort (Infinity = kein Treffer). */
+function matchRule([, starts, parts, excl = []], ws, joined) {
+  let best = Infinity;
+  ws.forEach((w, i) => {
+    if (i * 1000 >= best || excl.some((x) => w.includes(x))) return;
+    if (starts.some((s) => w === s || (s.length >= 4 && w.startsWith(s)))) best = Math.min(best, i * 1000);
+    for (const p of parts) {
+      if (p.includes(' ')) continue;
+      const k = w.indexOf(p);
+      if (k >= 0) best = Math.min(best, i * 1000 + k);
+    }
+  });
+  if (best === Infinity) {
+    for (const p of parts) {
+      const k = p.includes(' ') ? joined.indexOf(` ${p} `) : -1;
+      if (k >= 0) best = Math.min(best, joined.slice(0, k).split(' ').length * 1000);
+    }
+  }
+  return best;
+}
+
+/** Treffer einer Regelgruppe, sortiert nach erster Fundstelle im Text. */
+function hits(rules, text) {
+  const ws = words(text);
+  const joined = ` ${ws.join(' ')} `;
+  return rules.map((r, order) => ({ e: r[0], at: matchRule(r, ws, joined), order }))
+    .filter((x) => x.at !== Infinity).sort((a, b) => a.at - b.at || a.order - b.order);
+}
+
+/** Erste Regel (in Listen-Reihenfolge), die im Text vorkommt. */
+function firstRule(rules, text) {
+  const ws = words(text);
+  const joined = ` ${ws.join(' ')} `;
+  const r = rules.find((x) => matchRule(x, ws, joined) !== Infinity);
+  return r ? r[0] : null;
+}
+
+const FORMS = BASE.filter((r) => r[0] !== '🍳');
+const PAN = BASE.find((r) => r[0] === '🍳');
+
+/**
+ * @param {{n:string, text?:string, basis?:string, eiweiss?:string}} dish
+ * @param {string} [ingredients] Zutaten als Text (aus dem Tab „Zutaten“), optional
+ */
+function dishEmojis(dish, ingredients = '') {
+  const name = dish.n || '';
+  const all = `${name} | ${dish.text || ''} | ${ingredients}`;
+
+  // Beilage/Form: aus dem Namen (Vorrang nach Regel-Reihenfolge), sonst Spalte „Basis“, sonst Beschreibung
+  const base = firstRule(FORMS, name) || BASIS[normalize(dish.basis || '')] || firstRule(FORMS, dish.text || '');
+  // Das Erste im Namen kommt nach vorn
+  const first = hits([...FORMS, ...PROTEIN, ...VEG], name)[0]?.e || null;
+
+  const prot = hits(PROTEIN, all).map((x) => x.e);
+  if (!prot.length && EIWEISS[normalize(dish.eiweiss || '')]) prot.push(EIWEISS[normalize(dish.eiweiss)]);
+  const middle = [...prot.filter((e) => e !== first).slice(0, 2), ...hits(VEG, all).map((x) => x.e)];
+
+  const out = [];
+  const add = (e, max = 4) => { if (e && !out.includes(e) && out.length < max) out.push(e); };
+  add(first);
+  const endSlot = base && base !== first ? 1 : 0;
+  for (const e of middle) add(e, 4 - endSlot);
+  if (out.length + endSlot < 3) for (const x of hits(MINOR, all)) add(x.e, 3 - endSlot);
+  if (endSlot) add(base);
+  if (!base && out.length < 3 && hits([PAN], name).length) add('🍳');
+  if (!out.length) out.push('🍽️');
+  return out;
+}
+  return dishEmojis;
+  })();
+
   function start(T,G){
   var D={stand:T.stand,team:T.team,gerichte:G.gerichte,verlauf:G.verlauf};
   var $=function(id){return document.getElementById(id)};
@@ -427,12 +578,25 @@ footer{padding-block:28px 48px;text-align:center;color:var(--soft);font-size:14p
   if(mq.addEventListener) mq.addEventListener('change',stack); else mq.addListener(stack);
 
   // Wochenplan: live aus dem veröffentlichten Tab „Verlauf“ (CSV), sonst verlauf aus data/gerichte.json
-  var REZ={}; D.gerichte.forEach(function(g){ if(g.n && g.rezept) REZ[g.n.trim().toLowerCase()]=g.rezept; });
+  // Gerichte: live aus dem Tab „Gerichte“, sonst data/gerichte.json. Rezept-Links und Emojis hängen am Namen.
+  var REZ={}, RAW={}, EMO={};
+  var GREADY=DISHES.then(null,function(e){ console.warn('Gerichte aus Google Sheets nicht geladen, nehme data/gerichte.json:',e); return null; })
+    .then(function(L){
+      var list=(L||D.gerichte).filter(function(g){return g.n});
+      list.forEach(function(g){ var k=g.n.trim().toLowerCase(); g.emojis=dishEmojis(g); RAW[k]=g; EMO[k]=g.emojis; if(g.rezept) REZ[k]=g.rezept; });
+      return list;
+    });
+  function planEmojis(v){
+    var k=(v.g||'').trim().toLowerCase(), d=RAW[k];
+    if(!v.v && !v.zutaten && EMO[k]) return EMO[k];
+    return dishEmojis({n:v.g+' '+(v.v||''), text:v.zutaten||(d&&d.text)||'', basis:d&&d.basis, eiweiss:d&&d.eiweiss}, v.zutaten?(d&&d.text)||'':'');
+  }
   var WD=['So','Mo','Di','Mi','Do','Fr','Sa'];
   function friOf(d){var f=new Date(d.getFullYear(),d.getMonth(),d.getDate()); f.setDate(f.getDate()-((f.getDay()-5+7)%7)); return f;}
   function addDays(d,n){var x=new Date(d); x.setDate(x.getDate()+n); return x;}
   function meal(v){
     var m=el('div','meal');
+    var em=el('span','emo',planEmojis(v).join(' ')); em.setAttribute('aria-hidden','true'); m.appendChild(em);
     if(v.mahlzeit && !/^abend/i.test(v.mahlzeit)) m.appendChild(el('span','tag',v.mahlzeit));
     m.appendChild(document.createTextNode(v.g+(v.v?' '+v.v:'')));
     var id=REZ[(v.g||'').trim().toLowerCase()];
@@ -463,11 +627,11 @@ footer{padding-block:28px 48px;text-align:center;color:var(--soft);font-size:14p
     else if(live){ var e=el('div','week empty'); e.appendChild(el('h3',null,'Nächste Woche: '+fmt(nstart).slice(0,6)+' bis '+fmt(nend).slice(0,6)));
       e.appendChild(el('p',null,'Noch nicht geplant.')); e.appendChild(el('p',null,'Kunibert plant mittwochs von selbst. Sobald wir „eintragen“ sagen, steht die Woche hier.')); wk.appendChild(e); }
   }
-  PLAN.then(function(V){ showWeeks(V,true); })
+  GREADY.then(function(){ return PLAN; }).then(function(V){ showWeeks(V,true); })
       .catch(function(e){ console.warn('Wochenplan aus Google Sheets nicht geladen, nehme data/gerichte.json:',e); showWeeks(D.verlauf,false); });
 
   // Gerichte
-  var G=D.gerichte.filter(function(g){return g.n});
+  GREADY.then(function(G){
   var bew=G.filter(function(g){return g.status!=='offen'}), neu=G.filter(function(g){return g.status==='offen'});
   $('dish-intro').textContent=bew.length+' Gerichte, die wir schon kennen, und '+neu.length+' neue Ideen, die auf ihren ersten Einsatz warten.';
   var tab='alle', q='', open=false, LIMIT=12;
@@ -477,8 +641,10 @@ footer{padding-block:28px 48px;text-align:center;color:var(--soft);font-size:14p
   $('more').addEventListener('click',function(){open=true; render();});
   function card(g){
     var c=el('article','dish');
-    if(g.status==='offen') c.appendChild(el('span','badge neu','Neu'));
-    else if(g.beliebt==='Favorit') c.appendChild(el('span','badge fav','Liebling'));
+    var top=el('div','dish-top'); var em=el('span','emo',(g.emojis||[]).join(' ')); em.setAttribute('aria-hidden','true'); top.appendChild(em);
+    if(g.status==='offen') top.appendChild(el('span','badge neu','Neu'));
+    else if(g.beliebt==='Favorit') top.appendChild(el('span','badge fav','Liebling'));
+    c.appendChild(top);
     c.appendChild(el('h3',null,g.n));
     if(g.text) c.appendChild(el('p',null,g.text));
     var m=el('div','meta'); var bits=[];
@@ -505,6 +671,7 @@ footer{padding-block:28px 48px;text-align:center;color:var(--soft);font-size:14p
     $('more').textContent='Alle '+list.length+' zeigen';
   }
   render();
+  });
 
   $('foot').textContent='Stand '+fmt(D.stand)+'';
 
@@ -551,6 +718,34 @@ footer{padding-block:28px 48px;text-align:center;color:var(--soft);font-size:14p
       .catch(function(e){ clearTimeout(timer); fail(e); });
   });
   PLAN.catch(function(){});
+
+  // Veröffentlichter Tab „Gerichte“ der Gerichte-DB als CSV – live, sonst data/gerichte.json
+  var DISH_CSV='https://docs.google.com/spreadsheets/d/e/2PACX-1vTLKSD6NGHIiTl33GfQa0dpWdMLv830pj5JikuVwsweEjrAvn_FExhWzu8eTBkGk828w16RplYroPI2/pub?gid=1283455767&single=true&output=csv';
+  function dishesFromCSV(t){
+    var rows=parseCSV(t); if(!rows.length) throw new Error('CSV leer');
+    var head=rows[0].map(function(h){return h.trim().toLowerCase();});
+    function col(){for(var i=0;i<arguments.length;i++){var k=head.indexOf(arguments[i].toLowerCase()); if(k>=0) return k;} return -1;}
+    var C={n:col('Gericht'),koch:col('Koch'),dauer:col('Dauer (Min.)','Dauer'),beliebt:col('Beliebtheit'),rezept:col('Rezept-Link','Rezept'),
+      zuletzt:col('Zuletzt gekocht','Zuletzt'),text:col('Beschreibung'),status:col('Status'),basis:col('Basis'),eiweiss:col('Eiweiß','Eiweiss')};
+    if(C.n<0||C.status<0) throw new Error('Spalten Gericht/Status fehlen');
+    function get(r,i){return i<0?'':(r[i]||'').trim();}
+    var out=[];
+    rows.slice(1).forEach(function(r){
+      var n=get(r,C.n); if(!n) return;
+      var rz=/\/document\/d\/([\w-]{10,100})/.exec(get(r,C.rezept)), z=/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(get(r,C.zuletzt)), dauer=Number(get(r,C.dauer));
+      out.push({n:n,text:get(r,C.text),status:get(r,C.status),beliebt:get(r,C.beliebt),koch:get(r,C.koch),dauer:dauer>0?Math.round(dauer):null,
+        rezept:rz?rz[1]:'',zuletzt:z?z[3]+'-'+('0'+z[2]).slice(-2)+'-'+('0'+z[1]).slice(-2):'',basis:get(r,C.basis),eiweiss:get(r,C.eiweiss)});
+    });
+    if(!out.length) throw new Error('keine Gerichte');
+    return out;
+  }
+  var DISHES=new Promise(function(ok,fail){
+    var timer=setTimeout(function(){ fail(new Error('Zeitüberschreitung')); },8000);
+    fetch(DISH_CSV,{cache:'no-store'}).then(function(r){ if(!r.ok) throw new Error('CSV '+r.status); return r.text(); })
+      .then(function(text){ clearTimeout(timer); ok(dishesFromCSV(text)); })
+      .catch(function(e){ clearTimeout(timer); fail(e); });
+  });
+  DISHES.catch(function(){});
 
   function load(u){return fetch(u,{cache:'no-cache'}).then(function(r){if(!r.ok) throw new Error(u+' '+r.status); return r.json();});}
   Promise.all([load('data/team.json'),load('data/gerichte.json')])

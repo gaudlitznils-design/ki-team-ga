@@ -98,6 +98,17 @@ https://docs.google.com/spreadsheets/d/e/2PACX-1vTLKSD6NGHIiTl33GfQa0dpWdMLv830p
 - Lädt die CSV nicht (offline, gesperrt, nach 8 Sekunden keine Antwort), nimmt die Seite `verlauf` aus `data/gerichte.json`.
 - Google aktualisiert die veröffentlichte CSV mit einigen Minuten Verzögerung.
 
+## Gerichte (live aus Google Sheets)
+
+Der Abschnitt Gerichte lädt die Liste live aus dem veröffentlichten Tab **Gerichte** der Gerichte-DB (in `index.html` als `DISH_CSV`, `gid=1283455767`). `data/gerichte.json` ist nur noch der **Ersatz**, wenn der Tab nicht lädt (offline, gesperrt, nach 8 Sekunden keine Antwort).
+
+- Gelesen werden die Spalten über die Kopfzeile: `Gericht`, `Beschreibung`, `Status`, `Beliebtheit`, `Koch`, `Dauer (Min.)`, `Rezept-Link`, `Zuletzt gekocht`, `Basis`, `Eiweiß`. **Diese Spaltennamen nicht umbenennen.**
+- `Status` „offen“ = neu zum Ausprobieren. Aus `Rezept-Link` wird die Doc-ID für den Link „Rezept“ gezogen.
+
+## Emojis zu Gerichten
+
+Gerichtskarten und Tage im Wochenplan zeigen bis zu vier Emojis, regelbasiert aus Name, Beschreibung, `Basis` und `Eiweiß` (keine KI, keine Bilder). Die Regeln (`dishEmojis` in `index.html`) sind eine Kopie von `server/dishEmoji.js` aus der Einkaufslisten-App (Repo `einkaufen`): erstes Emoji = was zuerst im Namen steht, dann Eiweiß und Gemüse, Beilage/Form (🥔🍝🍚 …) ans Ende. Werden die Regeln dort geändert, hier nachziehen, damit beide gleich aussehen.
+
 ## Bilder
 
 - Format: **512 × 512 Pixel, JPG**, quadratisch, Gesicht mittig (wird rund zugeschnitten).
