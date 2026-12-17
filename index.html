@@ -586,10 +586,18 @@ function dishEmojis(dish, ingredients = '') {
       list.forEach(function(g){ var k=g.n.trim().toLowerCase(); g.emojis=dishEmojis(g); RAW[k]=g; EMO[k]=g.emojis; if(g.rezept) REZ[k]=g.rezept; });
       return list;
     });
+  /* Anzeigename: wählt die Variante eine „oder“-Option im Namen, ersetzt sie diese
+     („Nacken vom Blech mit Kartoffelbrei oder Polenta“ + „mit Kartoffelbrei“ → „Nacken vom Blech mit Kartoffelbrei“). Wie mealTitle in der Einkaufs-App. */
+  function mealTitle(g,v){
+    g=(g||'').trim(); v=(v||'').trim(); if(!v) return g;
+    var m=g.match(/^(.*\S)\s+mit\s+(.+\soder\s.+)$/i), pick=v.replace(/^mit\s+/i,'');
+    if(m && m[2].split(/\s+oder\s+/i).some(function(a){return a.trim().toLowerCase()===pick.toLowerCase();})) return m[1]+' mit '+pick;
+    return g+' '+v;
+  }
   function planEmojis(v){
     var k=(v.g||'').trim().toLowerCase(), d=RAW[k];
     if(!v.v && !v.zutaten && EMO[k]) return EMO[k];
-    return dishEmojis({n:v.g+' '+(v.v||''), text:v.zutaten||(d&&d.text)||'', basis:d&&d.basis, eiweiss:d&&d.eiweiss}, v.zutaten?(d&&d.text)||'':'');
+    return dishEmojis({n:mealTitle(v.g,v.v), text:v.zutaten||(d&&d.text)||'', basis:d&&d.basis, eiweiss:d&&d.eiweiss}, v.zutaten?(d&&d.text)||'':'');
   }
   var WD=['So','Mo','Di','Mi','Do','Fr','Sa'];
   function friOf(d){var f=new Date(d.getFullYear(),d.getMonth(),d.getDate()); f.setDate(f.getDate()-((f.getDay()-5+7)%7)); return f;}
@@ -598,7 +606,7 @@ function dishEmojis(dish, ingredients = '') {
     var m=el('div','meal');
     var em=el('span','emo',planEmojis(v).join(' ')); em.setAttribute('aria-hidden','true'); m.appendChild(em);
     if(v.mahlzeit && !/^abend/i.test(v.mahlzeit)) m.appendChild(el('span','tag',v.mahlzeit));
-    m.appendChild(document.createTextNode(v.g+(v.v?' '+v.v:'')));
+    m.appendChild(document.createTextNode(mealTitle(v.g,v.v)));
     var id=REZ[(v.g||'').trim().toLowerCase()];
     if(id){var a=el('a','rez','Rezept'); a.href='https://docs.google.com/document/d/'+id+'/edit'; a.target='_blank'; a.rel='noopener'; m.appendChild(a);}
     if(v.zutaten) m.appendChild(el('span','zut',v.zutaten));
