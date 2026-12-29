@@ -315,6 +315,7 @@ footer{padding-block:28px 48px;text-align:center;color:var(--soft);font-size:14p
           <button class="tab" role="tab" data-t="alle" type="button">Alle</button>
           <button class="tab" role="tab" data-t="fav" type="button">Lieblinge</button>
           <button class="tab" role="tab" data-t="neu" type="button">Neu zum Ausprobieren</button>
+          <button class="tab" role="tab" data-t="tag" type="button" hidden>Frühstück &amp; Mittag</button>
         </div>
         <input class="search" id="q" type="search" placeholder="Suchen, z. B. Kürbis" aria-label="Gerichte durchsuchen">
       </div>
@@ -352,9 +353,12 @@ const BASE = [ // Reihenfolge = Vorrang (Suppe vor Kartoffel, Salat vor Nudeln �
   ['🥗', [], ['salat', 'salad'], ['krautsalat', 'eisbergsalat']],
   ['🍝', ['mie'], ['pasta', 'nudel', 'spaghetti', 'penne', 'gnocchi', 'kritharaki', 'tortellini', 'spaetzle', 'lasagne', 'carbonara', 'bolognese', 'aglio', 'puttanesca', 'ragu']],
   ['🍚', ['reis', 'nasi'], ['risotto', 'bowl']],
-  ['🥧', [], ['kuchen', 'quiche']],
+  ['🥧', [], ['kuchen', 'quiche'], ['pfannkuchen']],
   ['🥟', [], ['pelmeni', 'knoedel', 'maultasche']],
   ['🥔', [], ['kartoffel', 'stampf', 'pueree']],
+  ['🥣', [], ['muesli', 'porridge']],
+  ['🥞', [], ['pfannkuchen', 'kaiserschmarrn', 'waffel']],
+  ['🍞', ['toast'], ['toast']],
   ['🥖', ['brot', 'abendbrot'], ['baguette', 'croque', 'broetchen', 'flabatta', 'cheesesteak', 'fladenbrot']],
   ['🍳', [], ['pfanne']],
 ];
@@ -389,6 +393,7 @@ const VEG = [
   ['🍋', [], ['zitrone', 'limette']],
   ['🥭', [], ['mango']],
   ['🍉', [], ['melone']],
+  ['🍍', ['ananas', 'hawaii'], []],
   ['🌶️', [], ['chili', 'jalapen', 'peperoni']],
   ['🥥', [], ['kokos']],
   ['🥜', [], ['erdnuss', 'erdnuesse']],
@@ -612,12 +617,14 @@ function dishEmojis(dish, ingredients = '') {
     if(v.zutaten) m.appendChild(el('span','zut',v.zutaten));
     return m;
   }
+  // Reihenfolge eines Tages: Frühstück, Mittag, Abend
+  function mealRank(m){ m=m||''; return /früh/i.test(m)?0:/mittag/i.test(m)?1:2; }
   function weekBlock(wrap,fr,byD,title){
     var end=addDays(fr,6), today=iso(new Date()), box=el('div','week'); wrap.appendChild(box);
     box.appendChild(el('h3',null,title+fmt(iso(fr)).slice(0,6)+' bis '+fmt(iso(end)).slice(0,6)));
     for(var i=0;i<7;i++){var d=addDays(fr,i), k=iso(d), list=byD[k]||[], r=el('div','day'+(k===today?' today':''));
       var wd=el('span','wd',WD[d.getDay()]); if(k===today) wd.appendChild(el('span','now','heute')); r.appendChild(wd);
-      if(list.length){var c=el('div'); list.forEach(function(v){c.appendChild(meal(v));}); r.appendChild(c);
+      if(list.length){var c=el('div'); list.sort(function(a,b){return mealRank(a.mahlzeit)-mealRank(b.mahlzeit);}); list.forEach(function(v){c.appendChild(meal(v));}); r.appendChild(c);
         var who=[]; list.forEach(function(v){ if(v.koch && who.indexOf(v.koch)<0) who.push(v.koch); }); r.appendChild(el('span','who',who.join(' & ')));}
       else {r.appendChild(el('span','rest',d.getDay()===4?'Reste':'nichts geplant')); r.appendChild(el('span'));}
       box.appendChild(r);}
@@ -640,7 +647,11 @@ function dishEmojis(dish, ingredients = '') {
 
   // Gerichte
   GREADY.then(function(G){
-  var bew=G.filter(function(g){return g.status!=='offen'}), neu=G.filter(function(g){return g.status==='offen'});
+  // Leere Mahlzeit gilt als Abendessen. Frühstück und Mittagssnacks haben einen eigenen Reiter.
+  function isDinner(g){ return !g.m || /abend/i.test(g.m); }
+  var dinner=G.filter(isDinner);
+  var bew=dinner.filter(function(g){return g.status!=='offen'}), neu=dinner.filter(function(g){return g.status==='offen'});
+  if(G.length>dinner.length) document.querySelector('.tab[data-t="tag"]').hidden=false;
   $('dish-intro').textContent=bew.length+' Gerichte, die wir schon kennen, und '+neu.length+' neue Ideen, die auf ihren ersten Einsatz warten.';
   var tab='alle', q='', open=false, LIMIT=12;
   var tabs=[].slice.call(document.querySelectorAll('.tab'));
@@ -657,7 +668,7 @@ function dishEmojis(dish, ingredients = '') {
     if(g.text) c.appendChild(el('p',null,g.text));
     var m=el('div','meta'); var bits=[];
     if(g.dauer) bits.push(g.dauer+' Min.');
-    if(g.koch) bits.push(g.koch==='beide'?'kochen beide':g.koch);
+    if(g.koch && isDinner(g)) bits.push(g.koch==='beide'?'kochen beide':g.koch);
     if(bits.length) m.appendChild(el('span',null,bits.join(' · ')));
     if(g.rezept){var a=el('a',null,'Rezept'); a.href='https://docs.google.com/document/d/'+g.rezept+'/edit'; a.target='_blank'; a.rel='noopener'; m.appendChild(a);}
     c.appendChild(m); return c;
@@ -665,6 +676,7 @@ function dishEmojis(dish, ingredients = '') {
   function render(){
     tabs.forEach(function(b){b.setAttribute('aria-selected',String(b.dataset.t===tab))});
     var list=G.filter(function(g){
+      if((tab==='tag')===isDinner(g)) return false;
       if(tab==='fav' && g.beliebt!=='Favorit') return false;
       if(tab==='neu' && g.status!=='offen') return false;
       if(q && (g.n+' '+(g.text||'')).toLowerCase().indexOf(q)<0) return false;
@@ -734,7 +746,7 @@ function dishEmojis(dish, ingredients = '') {
     var head=rows[0].map(function(h){return h.trim().toLowerCase();});
     function col(){for(var i=0;i<arguments.length;i++){var k=head.indexOf(arguments[i].toLowerCase()); if(k>=0) return k;} return -1;}
     var C={n:col('Gericht'),koch:col('Koch'),dauer:col('Dauer (Min.)','Dauer'),beliebt:col('Beliebtheit'),rezept:col('Rezept-Link','Rezept'),
-      zuletzt:col('Zuletzt gekocht','Zuletzt'),text:col('Beschreibung'),status:col('Status'),basis:col('Basis'),eiweiss:col('Eiweiß','Eiweiss')};
+      zuletzt:col('Zuletzt gekocht','Zuletzt'),text:col('Beschreibung'),status:col('Status'),basis:col('Basis'),eiweiss:col('Eiweiß','Eiweiss'),m:col('Mahlzeit')};
     if(C.n<0||C.status<0) throw new Error('Spalten Gericht/Status fehlen');
     function get(r,i){return i<0?'':(r[i]||'').trim();}
     var out=[];
@@ -742,7 +754,7 @@ function dishEmojis(dish, ingredients = '') {
       var n=get(r,C.n); if(!n) return;
       var rz=/\/document\/d\/([\w-]{10,100})/.exec(get(r,C.rezept)), z=/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(get(r,C.zuletzt)), dauer=Number(get(r,C.dauer));
       out.push({n:n,text:get(r,C.text),status:get(r,C.status),beliebt:get(r,C.beliebt),koch:get(r,C.koch),dauer:dauer>0?Math.round(dauer):null,
-        rezept:rz?rz[1]:'',zuletzt:z?z[3]+'-'+('0'+z[2]).slice(-2)+'-'+('0'+z[1]).slice(-2):'',basis:get(r,C.basis),eiweiss:get(r,C.eiweiss)});
+        rezept:rz?rz[1]:'',zuletzt:z?z[3]+'-'+('0'+z[2]).slice(-2)+'-'+('0'+z[1]).slice(-2):'',basis:get(r,C.basis),eiweiss:get(r,C.eiweiss),m:get(r,C.m)});
     });
     if(!out.length) throw new Error('keine Gerichte');
     return out;
