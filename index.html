@@ -289,9 +289,9 @@ footer{padding-block:28px 48px;text-align:center;color:var(--soft);font-size:14p
       <p class="intro">Ein paar Minuten pro Woche, dann steht der Plan.</p>
       <ol class="steps">
         <li><span class="when">Unter der Woche</span><b>Merken</b><p>Wünsche, Reste und Angebote einfach Kunibert sagen, z.&nbsp;B. „Wir müssten mal wieder Gulasch essen“ oder „Lachs ist im Angebot“.</p></li>
-        <li><span class="when">Mittwochnachmittag</span><b>Planen</b><p>Kunibert plant von selbst und schickt den Plan aufs Handy. Er liest unsere Kalender und seinen Merkzettel und schlägt für jeden Tag Koch, Gericht und Zutaten vor.</p></li>
-        <li><span class="when">Gemeinsam</span><b>Anpassen</b><p>Wir antworten im selben Chat. Passt ein Tag nicht, bringt er drei andere Gerichte zur Wahl. Passt alles, „eintragen“ sagen.</p></li>
-        <li><span class="when">Freitagmorgen</span><b>Einkaufen</b><p>Der Plan steht in der Einkaufs-App und hier auf der Seite. Nils kauft ein, die Zutaten stehen bei jedem Gericht.</p></li>
+        <li><span class="when">Mittwochnachmittag</span><b>Planen</b><p>Kunibert plant von selbst und stellt den Plan gleich in die Einkaufs-App und hier auf die Seite. Er liest unsere Kalender und seinen Merkzettel und schlägt für jeden Tag Koch, Gericht und Zutaten vor.</p></li>
+        <li><span class="when">Gemeinsam</span><b>Anpassen</b><p>Wir schauen in die App und sagen Kunibert im Chat, was nicht passt. Er bringt drei andere Gerichte zur Wahl und ändert den Plan sofort. Passt alles, „Einkaufsliste“ sagen.</p></li>
+        <li><span class="when">Freitagmorgen</span><b>Einkaufen</b><p>Die Zutaten stehen auf der Einkaufsliste und bei jedem Gericht. Nils kauft ein.</p></li>
       </ol>
 
       <h3 class="sub">Darauf achtet Kunibert</h3>
@@ -640,7 +640,7 @@ function dishEmojis(dish, ingredients = '') {
     var nfr=addDays(fr,7), nend=iso(addDays(nfr,6)), nstart=iso(nfr);
     if(keys.some(function(k){return k>=nstart && k<=nend;})) weekBlock(wk,nfr,byD,'Nächste Woche: ');
     else if(live){ var e=el('div','week empty'); e.appendChild(el('h3',null,'Nächste Woche: '+fmt(nstart).slice(0,6)+' bis '+fmt(nend).slice(0,6)));
-      e.appendChild(el('p',null,'Noch nicht geplant.')); e.appendChild(el('p',null,'Kunibert plant mittwochs von selbst. Sobald wir „eintragen“ sagen, steht die Woche hier.')); wk.appendChild(e); }
+      e.appendChild(el('p',null,'Noch nicht geplant.')); e.appendChild(el('p',null,'Kunibert plant mittwochs von selbst. Sobald sein Vorschlag steht, ist die Woche hier zu sehen.')); wk.appendChild(e); }
   }
   GREADY.then(function(){ return PLAN; }).then(function(V){ showWeeks(V,true); })
       .catch(function(e){ console.warn('Wochenplan aus Google Sheets nicht geladen, nehme data/gerichte.json:',e); showWeeks(D.verlauf,false); });
